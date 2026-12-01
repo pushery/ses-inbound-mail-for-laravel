@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Pushery\SesInboundMail\Reconciliation;
 use Pushery\SesInboundMail\Transit;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
@@ -19,6 +20,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  */
 #[Signature('ses-inbound-mail:reconcile')]
 #[Description('Take over every mail that waits in transit longer than its notification should have taken.')]
+#[AsCommand(name: 'ses-inbound-mail:reconcile')]
 final class ReconcileTheTransitCommand extends Command
 {
     public function handle(Transit $transit, Reconciliation $reconciliation): int

@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Pushery\SesInboundMail\Aws\AwsClients;
 use Pushery\SesInboundMail\Aws\AwsSetup;
 use Pushery\SesInboundMail\Aws\SetupTarget;
+use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
  * Sets up the receiving path in AWS, or checks it with `--check`, which writes nothing and fails where an
@@ -28,6 +29,7 @@ use Pushery\SesInboundMail\Aws\SetupTarget;
  */
 #[Signature('ses-inbound-mail:setup-aws {--check : Read every item and write nothing}')]
 #[Description('Set up the bucket, the topic, the receipt rule and the IAM policy of the receiving path in AWS, or check them.')]
+#[AsCommand(name: 'ses-inbound-mail:setup-aws')]
 final class SetUpAwsCommand extends Command
 {
     public function handle(AwsClients $clients, Repository $config): int
