@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Pushery\SesInboundMail\Reconciliation;
 use RuntimeException;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
@@ -19,6 +20,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  */
 #[Signature('ses-inbound-mail:take-over {key : The key of the mail on the transit disk}')]
 #[Description('Take over one mail in transit by its key, whatever its age.')]
+#[AsCommand(name: 'ses-inbound-mail:take-over')]
 final class TakeOverAMailCommand extends Command
 {
     public function handle(Reconciliation $reconciliation): int
