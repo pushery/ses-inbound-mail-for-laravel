@@ -143,7 +143,7 @@ SES_INBOUND_MAIL_IAM_USER=inbound-mail-app
 
 Deploy the application with them, then set up the receiving path in AWS, with the keys of an
 administrator in front of the command as
-[Setting up AWS](https://docs.pushery.com/ses-inbound-mail-for-laravel/#setting-up-aws) shows:
+[Setting up AWS](https://docs.pushery.com/ses-inbound-mail-for-laravel/setting-up-aws/) shows:
 
 ```bash
 php artisan ses-inbound-mail:setup-aws
