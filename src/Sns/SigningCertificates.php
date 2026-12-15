@@ -17,6 +17,8 @@ use Throwable;
  * certificate is fetched through the HTTP client and kept
  * for a day, because SNS signs with few of them and every incoming mail would otherwise fetch one. A
  * certificate that could not be fetched is not kept.
+ *
+ * @internal
  */
 final readonly class SigningCertificates
 {

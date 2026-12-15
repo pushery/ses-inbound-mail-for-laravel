@@ -16,6 +16,8 @@ use Throwable;
  * Takes in what SES reports: a row for each mail, once per id SES gave it, and the takeover of its
  * original queued for once the row is committed. A mail reported a second time, by a notification
  * SNS delivered again or by the reconciliation, changes nothing.
+ *
+ * @internal
  */
 final readonly class Inbox
 {

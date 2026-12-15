@@ -39,6 +39,7 @@ use RuntimeException;
  * @property DateTimeImmutable|null $taken_over_at
  * @property DateTimeImmutable|null $handed_over_at
  * @property bool $found_in_transit
+ * @property bool $recipients_from_headers
  * @property DateTimeInterface|null $created_at
  * @property DateTimeInterface|null $updated_at
  */
@@ -55,7 +56,7 @@ class InboundMail extends Model
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['found_in_transit' => false];
+    protected $attributes = ['found_in_transit' => false, 'recipients_from_headers' => false];
 
     /** @var list<string> */
     protected $fillable = [
@@ -72,6 +73,7 @@ class InboundMail extends Model
         'taken_over_at',
         'handed_over_at',
         'found_in_transit',
+        'recipients_from_headers',
     ];
 
     /**
@@ -91,6 +93,7 @@ class InboundMail extends Model
             'transit_key' => $mail->transitKey,
             'received_at' => $mail->receivedAt,
             'found_in_transit' => $mail->foundInTransit,
+            'recipients_from_headers' => $mail->recipientsFromHeaders,
         ];
     }
 
@@ -116,7 +119,7 @@ class InboundMail extends Model
             throw new LogicException(sprintf('The mail %s has not been taken over from transit yet.', $this->message_id));
         }
 
-        return new ReceivedMail($this->message_id, $this->sender, $this->recipients, $this->verdicts, $this->received_at, $disk, $path, $sha256, $size, $this->found_in_transit);
+        return new ReceivedMail($this->message_id, $this->sender, $this->recipients, $this->verdicts, $this->received_at, $disk, $path, $sha256, $size, $this->found_in_transit, $this->recipients_from_headers);
     }
 
     /**
@@ -197,6 +200,7 @@ class InboundMail extends Model
             'taken_over_at' => 'immutable_datetime',
             'handed_over_at' => 'immutable_datetime',
             'found_in_transit' => 'boolean',
+            'recipients_from_headers' => 'boolean',
         ];
     }
 }

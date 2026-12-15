@@ -33,11 +33,13 @@ final readonly class StoredEnvelope
     /**
      * @param  list<string>  $recipients
      * @param  array<string, string>  $verdicts  `spam` and `virus`, where SES wrote them, as `PASS`, `FAIL`, `GRAY` or `PROCESSING_FAILED`
+     * @param  bool  $recipientsFromHeaders  whether the recipients come from `Delivered-To`, `X-Original-To`, `To` and `Cc`, because the topmost `Received` header names none
      */
     public function __construct(
         public ?string $sender,
         public array $recipients,
         public array $verdicts = [],
+        public bool $recipientsFromHeaders = false,
     ) {}
 
     /** The envelope the headers at the start of a stored mail name. */
@@ -45,7 +47,8 @@ final readonly class StoredEnvelope
     {
         $headers = self::headersOf($head);
         $sender = self::addressesIn($headers['return-path'][0] ?? '')[0] ?? self::addressesIn($headers['from'][0] ?? '')[0] ?? null;
-        $recipients = self::deliveredTo($headers['received'][0] ?? '') ?? self::namedRecipients($headers);
+        $delivered = self::deliveredTo($headers['received'][0] ?? '');
+        $recipients = $delivered ?? self::namedRecipients($headers);
         $verdicts = [];
 
         foreach (self::VERDICT_HEADERS as $verdict => $name) {
@@ -56,7 +59,7 @@ final readonly class StoredEnvelope
             }
         }
 
-        return new self($sender, $recipients, $verdicts);
+        return new self($sender, $recipients, $verdicts, $delivered === null);
     }
 
     /**

@@ -18,6 +18,8 @@ use RuntimeException;
  * Transit holds nothing but mail in transit. Its lifecycle removes whatever is older than fourteen
  * days, so the original of a mail goes to the application's own disk before anything else happens
  * to it, and nothing is set aside in transit for a person to look at.
+ *
+ * @internal
  */
 final readonly class Transit
 {

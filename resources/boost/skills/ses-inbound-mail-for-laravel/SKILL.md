@@ -5,7 +5,7 @@ description: >
   application.
 license: MIT
 metadata:
-  author: pushery
+  author: "PUSHERY"
 ---
 
 # SES Inbound Mail for Laravel
@@ -101,6 +101,12 @@ active one. "Before you start" in the documentation gives the commands. The pack
 five minutes, which takes every mail that waits in the transit longer than fifteen minutes. To
 take one mail by its key in the transit, whatever its age, run
 `php artisan ses-inbound-mail:take-over <key>`.
+
+With `SES_INBOUND_MAIL_RUNTIME_RECIPIENTS` on, the setup keeps a second receipt rule, named after
+the first with `-runtime`, whose recipients the application adds and removes while it runs with
+`app(RuntimeRecipients::class)->add($domain)` and `->remove($domain)`, from
+`Pushery\SesInboundMail\Aws\RuntimeRecipients`. The setup and its check leave those recipients
+alone, and the rule is off while it holds none.
 
 ## Examples
 

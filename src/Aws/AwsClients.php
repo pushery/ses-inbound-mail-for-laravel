@@ -16,6 +16,8 @@ use Aws\Sns\SnsClient;
  * that environment, so keys it names there are the ones these clients use, `AWS_PROFILE` set or not.
  * The setup needs the keys of an administrator, set in front of the command, where the `.env` does
  * not override them.
+ *
+ * @internal
  */
 final readonly class AwsClients
 {

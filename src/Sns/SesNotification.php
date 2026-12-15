@@ -18,6 +18,8 @@ use Pushery\SesInboundMail\ReportedMail;
  * A notification of another type, or of a mail SES did not store in a bucket, reports nothing to
  * take over and is read as null, and so is one whose id is no id SES writes or whose key no bucket
  * could hold.
+ *
+ * @internal
  */
 final class SesNotification
 {

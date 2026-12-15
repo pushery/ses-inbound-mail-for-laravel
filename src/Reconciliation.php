@@ -30,6 +30,8 @@ use Throwable;
  * over whose original is no longer in transit is reported as lost, run after run, until its original
  * is back under its key or its row is deleted. One mail that cannot be handled holds up none of the
  * others.
+ *
+ * @internal
  */
 final readonly class Reconciliation
 {
@@ -144,7 +146,7 @@ final readonly class Reconciliation
         }
 
         $envelope = StoredEnvelope::read($this->headOf($disk, $key));
-        $this->inbox->announce(new ReportedMail($id, $envelope->sender, $envelope->recipients, $envelope->verdicts, $key, new DateTimeImmutable('@'.($writtenAt ?? $disk->lastModified($key))), foundInTransit: true));
+        $this->inbox->announce(new ReportedMail($id, $envelope->sender, $envelope->recipients, $envelope->verdicts, $key, new DateTimeImmutable('@'.($writtenAt ?? $disk->lastModified($key))), foundInTransit: true, recipientsFromHeaders: $envelope->recipientsFromHeaders));
 
         return self::RECORDED;
     }

@@ -35,19 +35,55 @@ Tested on PostgreSQL 18.7 and MySQL 8.4.13, the databases Laravel Cloud runs (se
 and MySQL 8.4 LTS). The fast suite runs on SQLite.
 
 Tested on the floor of the declared PHP range, because a `>=` promise is only proven
-by running on the boundary, and on the minor version above it, so the range above the
-floor is exercised here rather than first by a consumer.
+by running on the boundary, and on the minor versions above it, so the range above the
+floor is exercised here rather than first by a consumer. The patch named for the floor is
+the one the tests run on, and a newer patch of that minor is covered by the same promise.
 
 ## Installation
 
 ```bash
 composer require pushery/ses-inbound-mail-for-laravel
 composer require league/flysystem-aws-s3-v3 "^3.0"
+php artisan migrate
 ```
 
 The service provider is registered automatically through package discovery. The second command
-installs the Flysystem adapter for S3, which Laravel's `s3` driver needs for the transit disk that
-SES stores every mail into.
+installs the Flysystem adapter for S3, which Laravel's `s3` driver needs for the transit disk
+below. The migration creates the table `ses_inbound_mails`, one row per mail. An application that
+keeps the migrations in its own `database/migrations` decides that before its first `migrate`, as
+[the configuration](https://docs.pushery.com/ses-inbound-mail-for-laravel/configuration) describes,
+together with each migration a later release adds.
+
+## The two disks
+
+The transit is a disk on the S3 bucket SES stores into. The archive is a disk of your application,
+where the original of every mail stays. Configure both in `config/filesystems.php`:
+
+```php
+'ses-transit' => [
+    'driver' => 's3',
+    'key' => env('SES_TRANSIT_KEY'),
+    'secret' => env('SES_TRANSIT_SECRET'),
+    'region' => 'eu-central-1',
+    'bucket' => env('SES_TRANSIT_BUCKET'),
+    'throw' => false,
+],
+
+'ses-archive' => [
+    'driver' => 's3',
+    'key' => env('SES_ARCHIVE_KEY'),
+    'secret' => env('SES_ARCHIVE_SECRET'),
+    'region' => 'eu-central-1',
+    'bucket' => env('SES_ARCHIVE_BUCKET'),
+    'throw' => true,
+],
+```
+
+Then point the package at the archive disk in the `.env` of your application:
+
+```dotenv
+SES_INBOUND_MAIL_ARCHIVE_DISK=ses-archive
+```
 
 ## Configuration
 
@@ -58,35 +94,6 @@ php artisan vendor:publish --tag=ses-inbound-mail-config
 ```
 
 This writes `config/ses-inbound-mail.php`, where every option is documented inline.
-
-The package records every mail it receives in a table of its own, `ses_inbound_mails`, and
-`php artisan migrate` runs its migrations from the package as they are. To keep the migrations in
-your application instead, decide before your first `php artisan migrate`: call
-`\Pushery\SesInboundMail\SesInboundMailServiceProvider::ignoreMigrations(tablesExist: true)` in the `register` method of your
-`AppServiceProvider` first, then publish and run them:
-
-```bash
-php artisan vendor:publish --tag=ses-inbound-mail-migrations
-php artisan migrate
-```
-
-Without that call both copies stay registered: the package goes on migrating its table from its
-own files, and the published copies, which Laravel's default configuration gives a new name, find
-the table built. The same goes for `--tag=ses-inbound-mail`, which publishes every resource at
-once, the migrations included.
-
-`tablesExist: true` says that your application migrates the table itself, so the package keeps
-scheduling the reconciliation and the prune of the retention, which both read it. Called without
-it, `ignoreMigrations()` takes both off the schedule, as for an application that has no such table.
-
-Publish the migrations once. The release notes name each migration a later release adds: copy
-that file from `vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` into
-`database/migrations`, renamed to start with today's date so it runs after the copies you have,
-then run `php artisan migrate`. Publishing the tag again writes every migration a second time under a
-new date, and `migrate` runs each copy as a new migration over the tables the original
-created. If `php artisan migrate` has already run them from the package, copy the files from
-that directory under their own names instead of publishing them: the `migrations` table knows
-them by those names, so `migrate` leaves them alone.
 
 ## Usage
 
@@ -119,6 +126,11 @@ use Pushery\SesInboundMail\Contracts\ReceivesInboundMail;
 
 $this->app->bind(ReceivesInboundMail::class, OpenAConversation::class);
 ```
+
+A mail the reconciliation found in transit, because no notification reported it, can carry
+recipients its sender wrote: `$mail->recipientsFromHeaders` is true where they come from
+`Delivered-To`, `X-Original-To`, `To` and `Cc` rather than from SES, and those headers leave out a
+blind copy. Let a person look at such a mail before your application files it by its recipients.
 
 Amazon SES receives mail for your domain only once the domain is a verified identity of SES, its
 MX record points to SES and the receipt rule set `inbound` is the active one in your AWS account.
@@ -153,6 +165,10 @@ SNS delivers to `POST /ses-inbound-mail/notifications`, every message is checked
 signature, and every mail is taken over once, byte for byte, before your application receives it.
 A reconciliation every five minutes takes what no notification reported.
 [The documentation](https://docs.pushery.com/ses-inbound-mail-for-laravel/) describes every step and setting.
+
+Recipients your application adds while it runs, such as a domain a customer points at SES, go
+through `RuntimeRecipients` once `SES_INBOUND_MAIL_RUNTIME_RECIPIENTS` is on, and the setup leaves
+them alone.
 
 ## Testing
 

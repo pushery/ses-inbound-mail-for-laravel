@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Pushery\SesInboundMail\Support\EnvSwitch;
+
 return [
 
     /*
@@ -91,6 +93,11 @@ return [
     | the recipients it takes (addresses or domains, separated by commas), the endpoint SNS delivers
     | to, and the IAM user the application runs under. The lifecycle of the bucket is the same for
     | every application and is no setting.
+    |
+    | runtime_recipients gives the application a second receipt rule for recipients it adds at runtime
+    | through Pushery\SesInboundMail\Aws\RuntimeRecipients, and lets its user describe and update
+    | receipt rules in the region of the setup. AWS defines no resource for a receipt rule, so that right
+    | reaches every rule of the account in the region: keep it to an account of the application's own.
     */
     'aws' => [
         'region' => is_string($region = env('SES_INBOUND_MAIL_AWS_REGION')) && trim($region) !== '' ? trim($region) : 'eu-central-1',
@@ -104,6 +111,11 @@ return [
             : [],
         'endpoint' => env('SES_INBOUND_MAIL_ENDPOINT'),
         'user' => env('SES_INBOUND_MAIL_IAM_USER'),
+        // `true`, `(true)`, `1`, `yes` and `on` switch it on, `false`, `(false)`, `0`, `no` and `off`
+        // switch it off, in any case. A missing or empty value keeps it off, and so do `empty`,
+        // `(empty)`, `null` and `(null)`, which env() turns into an empty string or null. Any other
+        // value stops the boot with an error that names the variable.
+        'runtime_recipients' => EnvSwitch::read(env('SES_INBOUND_MAIL_RUNTIME_RECIPIENTS'), false, 'SES_INBOUND_MAIL_RUNTIME_RECIPIENTS'),
     ],
 
     /*
