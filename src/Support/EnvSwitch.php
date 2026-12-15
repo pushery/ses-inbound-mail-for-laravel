@@ -21,11 +21,6 @@ use InvalidArgumentException;
  * string or null. A spelling that names neither is refused with the name of the variable: the host
  * wrote a value and meant one of the two, and reading it as the shipped value would leave a switch
  * the host meant to turn on, a hardening switch shipped off among them, as it was.
- *
- * Internal: the configuration file this package publishes reads no switch, so a published copy
- * never calls this class.
- *
- * @internal
  */
 final class EnvSwitch
 {

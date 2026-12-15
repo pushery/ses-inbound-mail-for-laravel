@@ -17,6 +17,7 @@ final readonly class ReceivedMail
      * @param  list<string>  $recipients
      * @param  array<string, string>  $verdicts  SES's verdicts by name: `spf`, `dkim`, `dmarc`, `spam`, `virus` and `dmarc_policy`
      * @param  bool  $foundInTransit  whether the reconciliation found the mail in transit, rather than a notification reporting it; its verdicts then name spam and viruses only
+     * @param  bool  $recipientsFromHeaders  whether its recipients come from `Delivered-To`, `X-Original-To`, `To` and `Cc`, headers its sender wrote and which leave out a blind copy, because SES named none for a mail found in transit
      */
     public function __construct(
         public string $messageId,
@@ -29,5 +30,6 @@ final readonly class ReceivedMail
         public string $sha256,
         public int $size,
         public bool $foundInTransit = false,
+        public bool $recipientsFromHeaders = false,
     ) {}
 }

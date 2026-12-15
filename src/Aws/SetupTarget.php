@@ -12,7 +12,8 @@ use InvalidArgumentException;
  * bucket of the transit and the prefix SES stores under, the topic and the receipt rule of this
  * application, the recipients the rule takes, the endpoint SNS delivers to and the IAM user the
  * application runs under. Beside them the topics the endpoint takes, from `ses-inbound-mail.topics`,
- * which the setup reads and never writes.
+ * which the setup reads and never writes, and whether the application adds recipients at runtime,
+ * which gives it a second receipt rule beside the first.
  */
 final readonly class SetupTarget
 {
@@ -31,6 +32,7 @@ final readonly class SetupTarget
         public string $endpoint,
         public string $user,
         public array $topics = [],
+        public bool $runtimeRecipients = false,
     ) {}
 
     /**
@@ -85,7 +87,7 @@ final readonly class SetupTarget
             }
         }
 
-        return new self($values['region'], $values['account'], $values['bucket'], $text('prefix'), $values['topic'], $values['rule'], $recipients, $values['endpoint'], $values['user'], $topics);
+        return new self($values['region'], $values['account'], $values['bucket'], $text('prefix'), $values['topic'], $values['rule'], $recipients, $values['endpoint'], $values['user'], $topics, $config->get('ses-inbound-mail.aws.runtime_recipients') === true);
     }
 
     /** The ARN of the topic. */
@@ -98,5 +100,28 @@ final readonly class SetupTarget
     public function ruleArn(): string
     {
         return sprintf('arn:aws:ses:%s:%s:receipt-rule-set/%s:receipt-rule/%s', $this->region, $this->account, AwsSetup::RULE_SET, $this->rule);
+    }
+
+    /** The name of the receipt rule that holds the recipients the application adds at runtime. */
+    public function runtimeRule(): string
+    {
+        return $this->rule.'-runtime';
+    }
+
+    /** The ARN of the receipt rule that holds the recipients the application adds at runtime. */
+    public function runtimeRuleArn(): string
+    {
+        return sprintf('arn:aws:ses:%s:%s:receipt-rule-set/%s:receipt-rule/%s', $this->region, $this->account, AwsSetup::RULE_SET, $this->runtimeRule());
+    }
+
+    /**
+     * The rules SES stores and reports for, as the policies of the bucket and the topic name them: the
+     * one rule, or both where the application adds recipients at runtime.
+     *
+     * @return string|list<string>
+     */
+    public function sourceArns(): string|array
+    {
+        return $this->runtimeRecipients ? [$this->ruleArn(), $this->runtimeRuleArn()] : $this->ruleArn();
     }
 }

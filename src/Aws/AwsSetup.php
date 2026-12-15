@@ -18,12 +18,16 @@ use RuntimeException;
  * policy for SES, its lifecycle, the topic SES reports to with the signature SNS gives its messages and
  * its policy, the subscription of the application's endpoint, the receipt rule in the rule set every
  * application of the account shares, and an IAM policy that lets the application's user only read,
- * list and delete in its own transit.
+ * list and delete in its own transit. Where the application adds recipients at runtime, a second
+ * receipt rule holds them, with the actions of the first and recipients the setup leaves as they are,
+ * and the user may describe and update receipt rules in the region of the setup.
  *
  * Every item is read first and written only where it differs, so a second run changes nothing. A
  * check writes nothing and names every item that is missing or differs. One item lies outside AWS:
  * whether the endpoint takes the messages of the topic, which the application's own configuration
  * decides and the setup only reads.
+ *
+ * @internal
  */
 final readonly class AwsSetup
 {
@@ -95,6 +99,7 @@ final readonly class AwsSetup
             self::ENDPOINT_TAKES_THE_TOPIC => $this->endpointTakesTheTopic(),
             'subscription' => $this->subscription($sns, $check),
             'receipt rule' => $this->receiptRule($this->clients->ses(), $check),
+            ...($this->target->runtimeRecipients ? ['runtime rule' => $this->runtimeRule($this->clients->ses(), $check)] : []),
             'user policy' => $this->userPolicy($this->clients->iam(), $check),
         ];
     }
@@ -165,7 +170,7 @@ final readonly class AwsSetup
                 'Resource' => sprintf('arn:aws:s3:::%s/%s*', $this->target->bucket, $this->target->prefix),
                 'Condition' => [
                     'StringEquals' => ['AWS:SourceAccount' => $this->target->account],
-                    'ArnLike' => ['AWS:SourceArn' => $this->target->ruleArn()],
+                    'ArnLike' => ['AWS:SourceArn' => $this->target->sourceArns()],
                 ],
             ]],
         ];
@@ -236,7 +241,7 @@ final readonly class AwsSetup
                 'Resource' => $this->target->topicArn(),
                 'Condition' => [
                     'StringEquals' => ['AWS:SourceAccount' => $this->target->account],
-                    'ArnLike' => ['AWS:SourceArn' => $this->target->ruleArn()],
+                    'ArnLike' => ['AWS:SourceArn' => $this->target->sourceArns()],
                 ],
             ]],
         ];
@@ -329,26 +334,76 @@ final readonly class AwsSetup
         });
     }
 
+    /**
+     * The second receipt rule, which holds the recipients the application adds at runtime: the actions of
+     * the first, and recipients the setup leaves as they are. A rule without recipients takes the mail of
+     * every verified domain of the account, so the rule is off while it has none, and the setup turns off
+     * one that is on without any. A rule it creates has none and stands after the first.
+     */
+    private function runtimeRule(SesClient $ses, bool $check): string
+    {
+        $wanted = [
+            'Name' => $this->target->runtimeRule(),
+            'TlsPolicy' => 'Optional',
+            'ScanEnabled' => true,
+            'Actions' => [['S3Action' => ['BucketName' => $this->target->bucket, 'ObjectKeyPrefix' => $this->target->prefix, 'TopicArn' => $this->target->topicArn()]]],
+        ];
+        $set = $this->read(fn (): ResultInterface => $ses->describeReceiptRuleSet(['RuleSetName' => self::RULE_SET]), 'RuleSetDoesNotExist');
+        $rules = $set?->get('Rules');
+        $current = null;
+
+        foreach (is_array($rules) ? $rules : [] as $rule) {
+            if (is_array($rule) && ($rule['Name'] ?? null) === $this->target->runtimeRule()) {
+                $current = $rule;
+            }
+        }
+
+        $held = is_array($current) ? ($current['Recipients'] ?? null) : null;
+        $recipients = is_array($held) ? array_values(array_filter($held, is_string(...))) : [];
+        $asWanted = is_array($current) && array_intersect_key($current, $wanted) == $wanted && ($current['Enabled'] ?? null) === ($recipients !== []);
+
+        return $this->settle($asWanted, $current === null, $check, function () use ($ses, $wanted, $current, $recipients): void {
+            $rule = $wanted + ['Enabled' => $recipients !== [], 'Recipients' => $recipients];
+
+            if ($current === null) {
+                $ses->createReceiptRule(['RuleSetName' => self::RULE_SET, 'After' => $this->target->rule, 'Rule' => $rule]);
+            } else {
+                $ses->updateReceiptRule(['RuleSetName' => self::RULE_SET, 'Rule' => $rule]);
+            }
+        });
+    }
+
     private function userPolicy(IamClient $iam, bool $check): string
     {
         $name = 'ses-inbound-mail-'.$this->target->bucket;
-        $wanted = [
-            'Version' => '2012-10-17',
-            'Statement' => [
-                [
-                    'Sid' => 'ReadAndDeleteTheTransit',
-                    'Effect' => 'Allow',
-                    'Action' => ['s3:GetObject', 's3:DeleteObject'],
-                    'Resource' => sprintf('arn:aws:s3:::%s/*', $this->target->bucket),
-                ],
-                [
-                    'Sid' => 'ListTheTransit',
-                    'Effect' => 'Allow',
-                    'Action' => 's3:ListBucket',
-                    'Resource' => sprintf('arn:aws:s3:::%s', $this->target->bucket),
-                ],
+        $statements = [
+            [
+                'Sid' => 'ReadAndDeleteTheTransit',
+                'Effect' => 'Allow',
+                'Action' => ['s3:GetObject', 's3:DeleteObject'],
+                'Resource' => sprintf('arn:aws:s3:::%s/*', $this->target->bucket),
+            ],
+            [
+                'Sid' => 'ListTheTransit',
+                'Effect' => 'Allow',
+                'Action' => 's3:ListBucket',
+                'Resource' => sprintf('arn:aws:s3:::%s', $this->target->bucket),
             ],
         ];
+
+        // AWS defines no resource for a receipt rule, so a statement about one names every rule. The
+        // condition holds the user to the region of the setup.
+        if ($this->target->runtimeRecipients) {
+            $statements[] = [
+                'Sid' => 'MaintainTheRuntimeRecipients',
+                'Effect' => 'Allow',
+                'Action' => ['ses:DescribeReceiptRule', 'ses:UpdateReceiptRule'],
+                'Resource' => '*',
+                'Condition' => ['StringEquals' => ['aws:RequestedRegion' => $this->target->region]],
+            ];
+        }
+
+        $wanted = ['Version' => '2012-10-17', 'Statement' => $statements];
         $current = $this->read(fn (): ResultInterface => $iam->getUserPolicy(['UserName' => $this->target->user, 'PolicyName' => $name]), 'NoSuchEntity');
         $document = $current?->get('PolicyDocument');
 

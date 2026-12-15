@@ -120,7 +120,7 @@ final class SesInboundMailServiceProvider extends ServiceProvider
      * index: a host narrowing a shipped `['web', 'api']` to `['admin']` gets back
      * `['web', 'api', 'admin']` from the first and `['admin', 'api']` from the second. Both hand
      * back an entry the host removed, which on an allowlist is a security regression. Here the
-     * published list stands as written.
+     * published list replaces the shipped one whole.
      *
      * `array_is_list([])` is true, which is the behavior wanted here: an empty array is a host
      * saying "none", and descending into it could only re-introduce what it emptied.

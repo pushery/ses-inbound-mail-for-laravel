@@ -4,6 +4,32 @@ All notable changes to `pushery/ses-inbound-mail-for-laravel` are documented her
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.5.0] - 2026-12-15
+
+### ✨ Added
+
+- **`ReceivedMail::$recipientsFromHeaders` says whether the recipients of a mail come from headers its sender wrote.** A mail the reconciliation finds in transit, with no notification for it, takes its recipient from the `for` clause of the topmost `Received` header SES writes. Where that clause is missing, the recipients come from `Delivered-To`, `X-Original-To`, `To` and `Cc`, which the sender writes and which leave out a blind copy, and such a mail now says so, on the row as `recipients_from_headers` and on the mail the receiver gets. An application that files mails by their recipients can let a person look at those first. The flag is `false` for every reported mail and for a found one whose recipient SES named.
+
+  **Upgrade:** the migration runs with the next `php artisan migrate`. An application that keeps the migrations in its own `database/migrations` copies `0001_01_01_000003_add_recipients_from_headers_to_ses_inbound_mails_table.php` from `vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` under a new date, as the configuration page shows for the first one.
+- **An application adds recipients at runtime, and `ses-inbound-mail:setup-aws` leaves them alone.** With `SES_INBOUND_MAIL_RUNTIME_RECIPIENTS` on, the setup keeps a second receipt rule beside the application's rule, named after it with `-runtime`, with the same actions, and neither a run nor a check touches its recipients. `Pushery\SesInboundMail\Aws\RuntimeRecipients` adds and removes them, each change idempotent and under a lock of the default cache store; the rule is off while it holds none, since a rule without recipients takes the mail of every verified domain of the account. The bucket policy and the topic policy name both rules, and the application's user may describe and update receipt rules in the region of the setup. AWS defines no resource for a receipt rule, so that right reaches every rule of the account in the region: switch it on in an account of the application's own.
+
+### 🔧 Changed
+
+- **The classes that do the package's work inside it are marked `@internal`:** the setup of AWS and its clients, the gate of the SNS endpoint with its certificates and its reading of a notification, the transit, the reconciliation and the inbox. No page of the documentation names them, and a later release may change them without an entry. An application talks to the package through its receiver, `ReceivedMail`, the commands, the health checks and `NotificationRefused`.
+
+### 🐛 Fixed
+
+- **After a migration of the package fails on MySQL or MariaDB, the session gets its own lock wait back.** The three seconds a migration bounds it to went back only when a migration ended, and now they go back as well when the next migration starts or the command ends.
+- **The pruner of expired keys deletes only the files a file cache store wrote, finds them under a path that holds `[`, `*` or `?`, and no longer stops when another process deleted a file at the same moment.** A file that stays and cannot be read or deleted stops the prune with an error that names the file.
+- **`TableLookup::qualified()` counts a table as `exists()` does.** A view, a sequence or an index under the name of a table no longer gets that table's schema in front: its name comes back unchanged, as for a table no query finds, so a schema lookup or an `ALTER` meant for the table never reaches another relation.
+
+### 📚 Documentation
+
+- **The page on retention names every store the daily pruner reaches.** `PruneExpiredCacheKeys` deletes the expired files of a storage store as it does those of a file store, and in place of a failover store it prunes the stores behind it. The page named only the database and the file store.
+- **The README installs everything the first mail needs.** It runs `php artisan migrate` and configures the transit and the archive disk, as the start page of the documentation does, and points an application that keeps the migrations itself to the configuration page.
+- **The configuration page names every migration after the first, with the release that added it.** An application that published the migrations of 0.1.0 copies the handover index of 0.3.0 as well, which the reconciliation, the health checks and the prune find their mails through.
+- **The pages name the job of the takeover, `TakeOverTheMail`, with its waits and the time its lock holds, the verdict `dmarc_policy`, when `$sender` and `$receivedAt` are null, how long the locks of the two scheduled runs hold, and the reasons `NotificationRefused` carries.**
+
 ## [0.4.4] - 2026-12-05
 
 ### 📚 Documentation
@@ -147,7 +173,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The reconciliation, the net under the notifications.** Every five minutes, on one server, `ses-inbound-mail:reconcile` goes through every mail that has waited in transit for more than fifteen minutes, a limit that is the same for every application. A mail no notification reported is recorded with the envelope its headers name, leaving out an address longer than 320 characters, and taken over. A takeover that stopped is queued once more, the copy of a mail that was already taken over and the file SES writes to test its access are removed, and a mail that cannot be handled holds up none of the others. `ses-inbound-mail:take-over <key>` takes one mail by its key, whatever its age. For an application that runs `spatie/laravel-health`, `NoMailIsStuckInTransitCheck` fails while a mail waits past that time.
 - **The setup of the receiving path in AWS.** `php artisan ses-inbound-mail:setup-aws` sets up what `ses-inbound-mail.aws` names: the bucket of the transit with Block Public Access, Bucket owner enforced and SSE-S3, its policy that lets SES store only the mail of the application's own receipt rule, its lifecycle, the topic and its policy, the subscription of the endpoint, the receipt rule in the rule set `inbound` the applications of an account share, and an IAM policy that lets the application's user only read, list and delete in the transit. The lifecycle is the same for every application: a mail is deleted after 14 days as a net under the takeover, a version that is no longer the current one after a day, and an upload that never finished after a day. Every item is read first and written only where it differs, so a second run changes nothing, and `--check` writes nothing and fails where an item is missing or differs.
 
-[Unreleased]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.1...v0.4.2

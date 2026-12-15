@@ -31,6 +31,7 @@ final readonly class ReportedMail
      * @param  list<string>  $recipients
      * @param  array<string, string>  $verdicts  SES's verdicts by name: `spf`, `dkim`, `dmarc`, `spam`, `virus` and `dmarc_policy`
      * @param  bool  $foundInTransit  whether the reconciliation found the mail in transit, rather than a notification reporting it
+     * @param  bool  $recipientsFromHeaders  whether its recipients come from headers its sender wrote, because SES named none for a mail found in transit
      */
     public function __construct(
         public string $messageId,
@@ -40,6 +41,7 @@ final readonly class ReportedMail
         public string $transitKey,
         public ?DateTimeImmutable $receivedAt = null,
         public bool $foundInTransit = false,
+        public bool $recipientsFromHeaders = false,
     ) {}
 
     /** Whether an id is one this package keeps: no longer than SES writes them, and no part of a path. */

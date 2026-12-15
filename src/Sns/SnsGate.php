@@ -24,6 +24,8 @@ use RuntimeException;
  * dispatched as {@see NotificationRefused} before anything of the message is used. A subscription is
  * confirmed only for a topic in the list and only at an address of SNS itself; a notification goes on
  * to the endpoint, and every other type of message is answered and left.
+ *
+ * @internal
  */
 final readonly class SnsGate
 {
