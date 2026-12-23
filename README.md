@@ -49,8 +49,9 @@ php artisan migrate
 
 The service provider is registered automatically through package discovery. The second command
 installs the Flysystem adapter for S3, which Laravel's `s3` driver needs for the transit disk
-below. The migration creates the table `ses_inbound_mails`, one row per mail. An application that
-keeps the migrations in its own `database/migrations` decides that before its first `migrate`, as
+below. The migration creates the table `ses_inbound_mails`, one row per mail, and runs from the
+package. An application that keeps the migrations in its own `database/migrations` copies them
+from the package, as
 [the configuration](https://docs.pushery.com/ses-inbound-mail-for-laravel/configuration) describes,
 together with each migration a later release adds.
 

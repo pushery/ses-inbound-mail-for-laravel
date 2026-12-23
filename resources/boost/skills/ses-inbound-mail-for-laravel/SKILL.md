@@ -42,38 +42,25 @@ php artisan vendor:publish --tag="ses-inbound-mail-config"
 
 Every option in `config/ses-inbound-mail.php` is documented inline.
 
-The other publish tags:
+The other publish tag:
 
 | Tag | Publishes |
 |---|---|
-| `ses-inbound-mail-migrations` | the migrations, in the steps below |
-| `ses-inbound-mail` | every group at once, the migrations included |
+| `ses-inbound-mail` | every group at once |
 
-The migrations run from the package with `php artisan migrate`, and the package keeps
-registering them after they are published until the application calls `ignoreMigrations()`. To
+The migrations run from the package with `php artisan migrate`, and no tag publishes them. To
 keep them in the application instead, call
 `\Pushery\SesInboundMail\SesInboundMailServiceProvider::ignoreMigrations(tablesExist: true)` in the
-`register` method of one of the application's service providers before the application's first
-`php artisan migrate`, then publish and run them:
+`register` method of one of the application's service providers, and copy the files from
+`vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` into `database/migrations` under
+their own names. `tablesExist: true` keeps the reconciliation and the prune of the retention on the
+schedule, since the application migrates the table `ses_inbound_mails` they read; called without
+it, `ignoreMigrations()` takes both off the schedule. Where the migrations have already run from
+the package, the `migrations` table recognizes the copies as run.
 
-```bash
-php artisan vendor:publish --tag="ses-inbound-mail-migrations"
-php artisan migrate
-```
-
-Without that call, the package goes on migrating its table `ses_inbound_mails` from its own files,
-and the published copies, which Laravel's default configuration gives a new name, find the table
-built. The same holds for the `ses-inbound-mail` tag, which publishes the migrations with every
-other group. `tablesExist: true` keeps the reconciliation and the prune of the retention on the
-schedule, since the application migrates the table they read; called without it,
-`ignoreMigrations()` takes both off the schedule.
-
-Publish the migrations once. A migration a later release adds, which its release notes name, is
-copied from `vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` into
-`database/migrations`, renamed to start with today's date, and never by publishing the tag again,
-which writes every migration a second time under a new date. Where `php artisan migrate` has
-already run them from the package, copy the files from that directory under their own names
-instead of publishing them, so the `migrations` table recognizes them as run.
+For a migration a later release adds, which its release notes name, copy that one file the same
+way, then run `php artisan migrate`. An application whose copies carry the date of an earlier
+publish copies it renamed to start with today's date, so that it runs after them.
 
 ### 3. Apply the package
 
