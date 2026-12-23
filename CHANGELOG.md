@@ -4,6 +4,14 @@ All notable changes to `pushery/ses-inbound-mail-for-laravel` are documented her
 
 A release carries only the sections that have an entry, in this order: `### ⚠️ Breaking`, `### ✨ Added`, `### 🔧 Changed`, `### ⚡ Performance`, `### 🐛 Fixed`, `### 🔒 Security`, `### 🧹 Deprecated`, `### 🗑️ Removed` and `### 📚 Documentation`.
 
+## [0.6.0] - 2026-12-23
+
+### ⚠️ Breaking
+
+- **The migrations run from the package, and no tag publishes them.** The tag `ses-inbound-mail-migrations` is gone, and the umbrella tag `ses-inbound-mail` publishes the configuration file alone. `php artisan vendor:publish --tag=ses-inbound-mail-migrations` reports that there is nothing to publish and writes no file. An application that runs the migrations from the package notices nothing. One that keeps the table in migrations of its own calls `SesInboundMailServiceProvider::ignoreMigrations(tablesExist: true)` as before and copies the files from `vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` under their own names, as the configuration page describes.
+
+  **Upgrade:** an application that published the migrations with the tag keeps its copies. It copies each migration a later release adds from `vendor/pushery/ses-inbound-mail-for-laravel/database/migrations` into `database/migrations`, renamed to start with the current date so that it runs after the copies it has, and runs `php artisan migrate`. A deploy script that publishes the tag can drop the call.
+
 ## [0.5.0] - 2026-12-15
 
 ### ✨ Added
@@ -173,7 +181,8 @@ A release carries only the sections that have an entry, in this order: `### ⚠�
 - **The reconciliation, the net under the notifications.** Every five minutes, on one server, `ses-inbound-mail:reconcile` goes through every mail that has waited in transit for more than fifteen minutes, a limit that is the same for every application. A mail no notification reported is recorded with the envelope its headers name, leaving out an address longer than 320 characters, and taken over. A takeover that stopped is queued once more, the copy of a mail that was already taken over and the file SES writes to test its access are removed, and a mail that cannot be handled holds up none of the others. `ses-inbound-mail:take-over <key>` takes one mail by its key, whatever its age. For an application that runs `spatie/laravel-health`, `NoMailIsStuckInTransitCheck` fails while a mail waits past that time.
 - **The setup of the receiving path in AWS.** `php artisan ses-inbound-mail:setup-aws` sets up what `ses-inbound-mail.aws` names: the bucket of the transit with Block Public Access, Bucket owner enforced and SSE-S3, its policy that lets SES store only the mail of the application's own receipt rule, its lifecycle, the topic and its policy, the subscription of the endpoint, the receipt rule in the rule set `inbound` the applications of an account share, and an IAM policy that lets the application's user only read, list and delete in the transit. The lifecycle is the same for every application: a mail is deleted after 14 days as a net under the takeover, a version that is no longer the current one after a day, and an upload that never finished after a day. Every item is read first and written only where it differs, so a second run changes nothing, and `--check` writes nothing and fails where an item is missing or differs.
 
-[Unreleased]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/pushery/ses-inbound-mail-for-laravel/compare/v0.4.2...v0.4.3

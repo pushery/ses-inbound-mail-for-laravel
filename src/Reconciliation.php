@@ -192,7 +192,7 @@ final readonly class Reconciliation
         $disk = $this->transit->disk();
 
         if (! $disk instanceof FilesystemAdapter) {
-            return array_values(array_map(static fn (string $key): array => [$key, $disk->lastModified($key)], $disk->allFiles()));
+            return array_map(static fn (string $key): array => [$key, $disk->lastModified($key)], $disk->allFiles());
         }
 
         $files = [];
