@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Pushery\SesInboundMail\Aws\AwsClients;
 use Pushery\SesInboundMail\Aws\AwsSetup;
 use Pushery\SesInboundMail\Aws\SetupTarget;
+use Pushery\SesInboundMail\Support\ReadsSwitches;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
@@ -32,6 +33,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'ses-inbound-mail:setup-aws')]
 final class SetUpAwsCommand extends Command
 {
+    use ReadsSwitches;
+
     public function handle(AwsClients $clients, Repository $config): int
     {
         try {
