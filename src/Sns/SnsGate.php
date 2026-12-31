@@ -29,8 +29,12 @@ use RuntimeException;
  */
 final readonly class SnsGate
 {
-    /** The hosts of SNS, the only ones a subscription is confirmed at. */
-    private const string SNS_HOST = '/\Asns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\z/i';
+    /**
+     * The hosts of SNS, the only ones a subscription is confirmed at and a certificate is fetched from. The second
+     * label is a region: where it may hold the name of an S3 endpoint, such as `s3-accelerate`, the host `sns`
+     * names a bucket, and whoever owns that bucket answers there.
+     */
+    private const string SNS_HOST = '/\Asns\.[a-z]{2}(?:-[a-z]+)+-\d+\.amazonaws\.com(?:\.cn)?\z/i';
 
     /** How long the confirmation of a subscription may take, in seconds. */
     private const int CONFIRMATION_TIMEOUT = 10;
@@ -52,7 +56,7 @@ final readonly class SnsGate
         private Factory $http,
         private Dispatcher $events,
     ) {
-        $this->validator = new MessageValidator($certificates->fetch(...));
+        $this->validator = new MessageValidator($certificates->fetch(...), self::SNS_HOST);
     }
 
     /**
